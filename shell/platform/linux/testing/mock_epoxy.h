@@ -13,10 +13,13 @@
 namespace flutter {
 namespace testing {
 
+using EGLProcAddress = void (*)();
+
 class MockEpoxy {
  public:
   MockEpoxy();
 
+  MOCK_METHOD(EGLProcAddress, eglGetProcAddress, (const char* procname));
   MOCK_METHOD(bool, epoxy_has_gl_extension, (const char* extension));
   MOCK_METHOD(bool, epoxy_is_desktop_gl, ());
   MOCK_METHOD(int, epoxy_gl_version, ());

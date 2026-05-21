@@ -4,6 +4,8 @@
 
 #include "fl_renderer.h"
 
+#include <cstring>
+
 #include <epoxy/egl.h>
 #include <epoxy/gl.h>
 
@@ -83,16 +85,46 @@ static void free_weak_ref(gpointer value) {
   free(ref);
 }
 
+static gboolean gl_string_contains(GLenum name, const char* needle) {
+  const char* value = reinterpret_cast<const char*>(glGetString(name));
+  return value != nullptr && std::strstr(value, needle) != nullptr;
+}
+
 // Check if running on an NVIDIA driver.
 static gboolean is_nvidia() {
-  const gchar* vendor = reinterpret_cast<const gchar*>(glGetString(GL_VENDOR));
-  return strstr(vendor, "NVIDIA") != nullptr;
+  return gl_string_contains(GL_VENDOR, "NVIDIA");
 }
 
 // Check if running on an Vivante Corporation driver.
 static gboolean is_vivante() {
-  const gchar* vendor = reinterpret_cast<const gchar*>(glGetString(GL_VENDOR));
-  return strstr(vendor, "Vivante Corporation") != nullptr;
+  return gl_string_contains(GL_VENDOR, "Vivante Corporation");
+}
+
+// Check if running on a LoongGPU driver.
+static gboolean is_loonggpu() {
+  return gl_string_contains(GL_RENDERER, "LoongGPU");
+}
+
+static gboolean has_framebuffer_blit_api() {
+  return epoxy_gl_version() >= 30 ||
+         epoxy_has_gl_extension("GL_EXT_framebuffer_blit");
+}
+
+static gboolean has_resolvable_framebuffer_blit_proc() {
+  if (epoxy_glBlitFramebuffer == nullptr) {
+    return FALSE;
+  }
+
+  if (!is_loonggpu()) {
+    return TRUE;
+  }
+
+  // LoongGPU exposes both GLX desktop and EGL ES contexts on UOS25. Flutter's
+  // Linux embedder uses EGL ES, where libepoxy must have a provider for
+  // glBlitFramebuffer before this renderer can safely call it.
+  return eglGetProcAddress("glBlitFramebuffer") != nullptr ||
+         eglGetProcAddress("glBlitFramebufferEXT") != nullptr ||
+         eglGetProcAddress("glBlitFramebufferANGLE") != nullptr;
 }
 
 // Returns the log for the given OpenGL shader. Must be freed by the caller.
@@ -578,9 +610,8 @@ void fl_renderer_setup(FlRenderer* self) {
   // Note: NVIDIA and Vivante are temporarily disabled due to
   // https://github.com/flutter/flutter/issues/152099
   priv->has_gl_framebuffer_blit =
-      !is_nvidia() && !is_vivante() &&
-      (epoxy_gl_version() >= 30 ||
-       epoxy_has_gl_extension("GL_EXT_framebuffer_blit"));
+      !is_nvidia() && !is_vivante() && has_framebuffer_blit_api() &&
+      has_resolvable_framebuffer_blit_proc();
 
   if (!priv->has_gl_framebuffer_blit) {
     setup_shader(self);

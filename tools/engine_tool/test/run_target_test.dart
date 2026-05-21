@@ -89,6 +89,7 @@ void main() {
       TargetPlatform.darwinArm64: 'host_debug_arm64',
       TargetPlatform.linuxX64: 'host_debug',
       TargetPlatform.linuxArm64: 'host_debug_arm64',
+      TargetPlatform.linuxLoong64: 'host_debug_loong64',
       TargetPlatform.windowsX64: 'host_debug',
       TargetPlatform.windowsArm64: 'host_debug_arm64',
       TargetPlatform.webJavascript: 'chrome_debug',
@@ -152,6 +153,9 @@ void main() {
         Label.parseGn('//flutter/shell/platform/linux:flutter_linux_gtk')
       ],
       TargetPlatform.linuxArm64: [
+        Label.parseGn('//flutter/shell/platform/linux:flutter_linux_gtk')
+      ],
+      TargetPlatform.linuxLoong64: [
         Label.parseGn('//flutter/shell/platform/linux:flutter_linux_gtk')
       ],
       TargetPlatform.windowsX64: [

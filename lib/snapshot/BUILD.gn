@@ -41,7 +41,9 @@ group("generate_snapshot_bins") {
   }
 
   # Build analyze_snapshot for 64-bit target CPUs.
-  if (host_os == "linux" && (target_cpu == "x64" || target_cpu == "arm64")) {
+  if (host_os == "linux" &&
+      (target_cpu == "x64" || target_cpu == "arm64" ||
+       target_cpu == "loong64")) {
     deps += [ "$dart_src/runtime/bin:analyze_snapshot($host_toolchain)" ]
   }
 }

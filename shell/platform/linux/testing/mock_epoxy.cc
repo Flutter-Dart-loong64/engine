@@ -273,7 +273,7 @@ EGLint _eglGetError() {
 
 void (*_eglGetProcAddress(const char* procname))(void) {
   mock_error = EGL_SUCCESS;
-  return nullptr;
+  return mock->eglGetProcAddress(procname);
 }
 
 EGLBoolean _eglInitialize(EGLDisplay dpy, EGLint* major, EGLint* minor) {

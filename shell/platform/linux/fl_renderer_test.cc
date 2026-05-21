@@ -12,6 +12,8 @@
 
 #include <epoxy/egl.h>
 
+static void fake_egl_proc() {}
+
 TEST(FlRendererTest, BackgroundColor) {
   ::testing::NiceMock<flutter::testing::MockEpoxy> epoxy;
 
@@ -197,6 +199,99 @@ TEST(FlRendererTest, NoBlitFramebuffer) {
           ::testing::Return(reinterpret_cast<const GLubyte*>("Intel")));
   ON_CALL(epoxy, epoxy_is_desktop_gl).WillByDefault(::testing::Return(true));
   EXPECT_CALL(epoxy, epoxy_gl_version).WillRepeatedly(::testing::Return(20));
+
+  g_autoptr(FlMockRenderable) renderable = fl_mock_renderable_new();
+  g_autoptr(FlMockRenderer) renderer = fl_mock_renderer_new();
+  fl_renderer_setup(FL_RENDERER(renderer));
+  fl_renderer_add_renderable(FL_RENDERER(renderer),
+                             flutter::kFlutterImplicitViewId,
+                             FL_RENDERABLE(renderable));
+  fl_renderer_wait_for_frame(FL_RENDERER(renderer), 1024, 1024);
+  FlutterBackingStoreConfig config = {
+      .struct_size = sizeof(FlutterBackingStoreConfig),
+      .size = {.width = 1024, .height = 1024}};
+  FlutterBackingStore backing_store;
+  fl_renderer_create_backing_store(FL_RENDERER(renderer), &config,
+                                   &backing_store);
+  const FlutterLayer layer0 = {.struct_size = sizeof(FlutterLayer),
+                               .type = kFlutterLayerContentTypeBackingStore,
+                               .backing_store = &backing_store,
+                               .size = {.width = 1024, .height = 1024}};
+  const FlutterLayer* layers[] = {&layer0};
+  fl_renderer_present_layers(FL_RENDERER(renderer),
+                             flutter::kFlutterImplicitViewId, layers, 1);
+  GdkRGBA background_color = {
+      .red = 0.0, .green = 0.0, .blue = 0.0, .alpha = 1.0};
+  fl_renderer_render(FL_RENDERER(renderer), flutter::kFlutterImplicitViewId,
+                     1024, 1024, &background_color);
+}
+
+TEST(FlRendererTest, BlitFramebufferLoongGPUMissingProc) {
+  ::testing::NiceMock<flutter::testing::MockEpoxy> epoxy;
+
+  // LoongGPU can expose desktop GL and EGL ES contexts with different entry
+  // point availability. Do not call glBlitFramebuffer unless EGL can resolve
+  // the provider used by the Linux embedder.
+  ON_CALL(epoxy, glGetString(GL_VENDOR))
+      .WillByDefault(
+          ::testing::Return(reinterpret_cast<const GLubyte*>("X.Org")));
+  ON_CALL(epoxy, glGetString(GL_RENDERER))
+      .WillByDefault(::testing::Return(
+          reinterpret_cast<const GLubyte*>("LoongGPU(TM) LG110")));
+  ON_CALL(epoxy, epoxy_is_desktop_gl).WillByDefault(::testing::Return(true));
+  EXPECT_CALL(epoxy, epoxy_gl_version).WillRepeatedly(::testing::Return(30));
+  EXPECT_CALL(epoxy, eglGetProcAddress(::testing::StrEq("glBlitFramebuffer")))
+      .WillOnce(::testing::Return(nullptr));
+  EXPECT_CALL(epoxy,
+              eglGetProcAddress(::testing::StrEq("glBlitFramebufferEXT")))
+      .WillOnce(::testing::Return(nullptr));
+  EXPECT_CALL(epoxy,
+              eglGetProcAddress(::testing::StrEq("glBlitFramebufferANGLE")))
+      .WillOnce(::testing::Return(nullptr));
+
+  EXPECT_CALL(epoxy, glBlitFramebuffer).Times(0);
+
+  g_autoptr(FlMockRenderable) renderable = fl_mock_renderable_new();
+  g_autoptr(FlMockRenderer) renderer = fl_mock_renderer_new();
+  fl_renderer_setup(FL_RENDERER(renderer));
+  fl_renderer_add_renderable(FL_RENDERER(renderer),
+                             flutter::kFlutterImplicitViewId,
+                             FL_RENDERABLE(renderable));
+  fl_renderer_wait_for_frame(FL_RENDERER(renderer), 1024, 1024);
+  FlutterBackingStoreConfig config = {
+      .struct_size = sizeof(FlutterBackingStoreConfig),
+      .size = {.width = 1024, .height = 1024}};
+  FlutterBackingStore backing_store;
+  fl_renderer_create_backing_store(FL_RENDERER(renderer), &config,
+                                   &backing_store);
+  const FlutterLayer layer0 = {.struct_size = sizeof(FlutterLayer),
+                               .type = kFlutterLayerContentTypeBackingStore,
+                               .backing_store = &backing_store,
+                               .size = {.width = 1024, .height = 1024}};
+  const FlutterLayer* layers[] = {&layer0};
+  fl_renderer_present_layers(FL_RENDERER(renderer),
+                             flutter::kFlutterImplicitViewId, layers, 1);
+  GdkRGBA background_color = {
+      .red = 0.0, .green = 0.0, .blue = 0.0, .alpha = 1.0};
+  fl_renderer_render(FL_RENDERER(renderer), flutter::kFlutterImplicitViewId,
+                     1024, 1024, &background_color);
+}
+
+TEST(FlRendererTest, BlitFramebufferLoongGPUWithResolvableProc) {
+  ::testing::NiceMock<flutter::testing::MockEpoxy> epoxy;
+
+  ON_CALL(epoxy, glGetString(GL_VENDOR))
+      .WillByDefault(
+          ::testing::Return(reinterpret_cast<const GLubyte*>("X.Org")));
+  ON_CALL(epoxy, glGetString(GL_RENDERER))
+      .WillByDefault(::testing::Return(
+          reinterpret_cast<const GLubyte*>("LoongGPU(TM) LG110")));
+  ON_CALL(epoxy, epoxy_is_desktop_gl).WillByDefault(::testing::Return(true));
+  EXPECT_CALL(epoxy, epoxy_gl_version).WillRepeatedly(::testing::Return(30));
+  EXPECT_CALL(epoxy, eglGetProcAddress(::testing::StrEq("glBlitFramebuffer")))
+      .WillOnce(::testing::Return(&fake_egl_proc));
+
+  EXPECT_CALL(epoxy, glBlitFramebuffer);
 
   g_autoptr(FlMockRenderable) renderable = fl_mock_renderable_new();
   g_autoptr(FlMockRenderer) renderer = fl_mock_renderer_new();

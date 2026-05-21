@@ -17,6 +17,8 @@ namespace flutter {
 #define kTargetArchitectureName "ia32"
 #elif defined(FML_ARCH_CPU_X86_64)
 #define kTargetArchitectureName "x64"
+#elif defined(FML_ARCH_CPU_LOONG64)
+#define kTargetArchitectureName "loong64"
 #else
 #error Target architecture detection failed.
 #endif
